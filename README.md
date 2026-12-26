@@ -15,7 +15,7 @@ files and adds one override file. No game file is changed. Windows and SteamOS /
 (the game's English line)
 ```
 
-Mode 1 dialogue is confirmed working in the game on a Legion Go S (SteamOS). See "Untested" below
+Mode 1 dialogue and menus are confirmed working in the game on a Legion Go S (SteamOS). See "Untested" below
 for the rest.
 
 ## Before you start
@@ -68,8 +68,8 @@ After a game update, run the installer again. An old override would hide new or 
 | `--mode 1/2/3/all` | `all` builds three packages into `dist/` and cannot be combined with installing |
 | `--dry-run` | convert and check everything, install nothing |
 | `--stats` | counts and sample lines |
-| `--menus` | also convert menus, settings, items, spells and quests (see "Menus"). Leave it out to go back to dialogue only |
-| `--include-books` | also convert books, letters and newspapers (about 2,000 texts; pages get much longer) |
+| `--menus` | also convert menus, settings, items, spells and quests (see "Menus and books"). Leave it out to go back to dialogue only |
+| `--include-books` | also convert books, letters and newspapers (about 2,000 texts, see "Menus and books") |
 | `--method pak` | install as `Data/zz_bg3_pinyin_subtitles.pak` instead of a loose file |
 | `--replace-existing` | replace another mod's file; uninstall puts it back |
 | `--font file.ttf` | replace the Chinese font (not needed with the current game) |
@@ -77,7 +77,7 @@ After a game update, run the installer again. An old override would hide new or 
 
 With the scripts, add `--dry-run` to install nothing.
 
-## Menus
+## Menus and books
 
 With `--menus`, short labels stay on one line, and sentences get rows like the dialogue:
 
@@ -88,8 +88,11 @@ With `--menus`, short labels stay on one line, and sentences get rows like the d
 ```
 
 The game's boxes were not made for two languages: long labels may be cut off, shrink or overlap.
-Books and letters are still separate (`--include-books`). Use the same options again after a game
-update or when switching modes; without `--menus` you get dialogue only.
+
+With `--include-books`, each paragraph of a book or letter is followed by its own English, then a
+blank line. About 40 texts are divided differently in the two languages: there, all the English
+follows all the Pinyin. Pages are two to three times as long, so expect to scroll. Use the same options again after a game
+update or when switching modes; without the options you get dialogue only.
 
 ## What gets installed
 
@@ -125,7 +128,7 @@ need scrolling. Mode 1 is the most readable.
 
 ## Untested
 
-- In the game: modes 2 and 3, `--menus`, `--include-books` and `--method pak`.
+- In the game: modes 2 and 3, `--include-books` and `--method pak`.
 - Name spellings and readings (阿斯代伦 Āsīdàilún and so on) were not checked one by one. Pinyin is automatic and will sometimes pick a wrong reading or word break.
 - Windows has not been tried. Multiplayer and achievements have not been checked.
 

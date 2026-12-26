@@ -18,6 +18,7 @@ LABEL_SEPARATOR = " · "
 LABEL_LENGTH = 20
 SENTENCE_RE = re.compile(r"[。！？；…]|[.!?;](?:\s|$)")
 CODE_NAME_RE = re.compile(r"[A-Z0-9]+(?:_[A-Z0-9]+)+")  # unfinished English, such as SCRYING_EYE
+PARAGRAPH_RE = re.compile(r"(?:\s*(?:<br\s*/?>|\r?\n)\s*)+", re.IGNORECASE)
 ENDS_IN_BREAK = re.compile(r"(?:\n|<br\s*/?>)\s*$", re.IGNORECASE)
 PIECE_RE = re.compile(
     r"(?P<cjk>[\u3400-\u4dbf\u4e00-\u9fff]+)"
@@ -287,3 +288,38 @@ def expected_tags(mode: str, hanzi: str, english: str, separator: str = BREAK) -
         ended = bool(ENDS_IN_BREAK.search(row))
     return out
 
+
+def _paragraphs(text: str) -> list[str]:
+    return [part.strip() for part in PARAGRAPH_RE.split(text) if part.strip()]
+
+
+def _balanced(text: str) -> bool:
+    """Whether every style tag that opens in ``text`` also closes in it."""
+    names = [t for t in tags(text) if STYLE_TAG_RE.match(t)]
+    return sum(t.startswith("</") for t in names) * 2 == len(names)
+
+
+def book_page(mode: str, hanzi: str, english: str, convert) -> tuple[str, list[str]]:
+    """A book, letter or title, and the tags it must contain.
+
+    Each paragraph is followed by its own English. Where the paragraphs of the two languages do not
+    pair up, the whole English text follows the whole Pinyin text.
+    """
+    left, right = _paragraphs(hanzi), _paragraphs(english)
+    if len(left) == len(right) == 1:
+        separator = menu_separator(left[0], right[0])
+        return (stack(mode, left[0], convert(left[0]), right[0], separator),
+                expected_tags(mode, left[0], right[0], separator))
+    if len(left) != len(right) or not all(map(_balanced, left + right)):
+        gap = BREAK * 2
+        return stack(mode, hanzi, convert(hanzi), english, gap), expected_tags(mode, hanzi, english, gap)
+    parts, expected = [], []
+    for zh, en in zip(left, right):
+        if CJK_RE.search(TAG_RE.sub("", zh)):
+            parts.append(stack(mode, zh, convert(zh), en))
+            row_tags = expected_tags(mode, zh, en)
+        else:  # nothing to read here, such as "[...]" or "- 3 -": once is enough
+            parts.append(zh if mode == "3" else en)
+            row_tags = tags(parts[-1])
+        expected += ([BREAK, BREAK] if expected or len(parts) > 1 else []) + row_tags
+    return (BREAK * 2).join(parts), expected

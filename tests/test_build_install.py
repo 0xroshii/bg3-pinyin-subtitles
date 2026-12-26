@@ -61,6 +61,7 @@ def test_books_flag(make_game, run, tmp_path):
     run(make_game(), "--include-books")
     texts = Loca(Pak(tmp_path / "out" / "bg3_pinyin_1_pinyin_en.pak").read(NAME)).texts()
     assert texts[BOOK] == "yìběn rìjì.<br>A diary."
+    assert texts[ITEM] == dict((h, t) for h, _, t in CHINESE)[ITEM]  # menus have their own option
 
 
 def test_menus_flag(make_game, run, tmp_path):

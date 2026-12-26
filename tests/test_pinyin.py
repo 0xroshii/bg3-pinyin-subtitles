@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from fonts import PINYIN_TONE_VOWELS
-from pinyin_text import CJK_RE, TAG_RE, expected_tags, menu_separator, stack, tags
+from pinyin_text import CJK_RE, TAG_RE, book_page, expected_tags, menu_separator, stack, tags
 
 CASES = [
     ("我们得赶紧离开这里。", "wǒmen děi gǎnjǐn líkāi zhèlǐ."),
@@ -63,6 +63,28 @@ def test_menu_layout(converter, mode, hanzi, english, separator):
     assert tags(text) == expected_tags(mode, hanzi, english, separator)
     if separator == " · ":
         assert not re.search(r"\n|<br", text) and text.count(separator) == (2 if mode == "2" else 1)
+
+
+def test_book_page(converter):
+    page = lambda zh, en, mode="1": book_page(mode, zh, en, converter.convert)[0]
+    assert page("研究笔记", "Research Notes") == "yánjiū bǐjì · Research Notes"
+    assert page("你好。<br><br>[...]<br>再见。", "Hello.<br>[... ]<br><br>Bye. ") == (
+        "nǐhǎo.<br>Hello.<br><br>[... ]<br><br>zàijiàn.<br>Bye.")
+    assert page("OK<br>再见。", "Fine<br>Bye.") == "Fine<br><br>zàijiàn.<br>Bye."
+    assert page("OK<br>再见。", "Fine<br>Bye.", "3") == "OK<br><br>再见。<br>zàijiàn."
+    assert page("你好。<br>再见。", "Hello.<br>Bye.", "2") == "你好。<br>nǐhǎo.<br>Hello.<br><br>再见。<br>zàijiàn.<br>Bye."
+    # paragraphs that do not pair up, or a tag that spans them: the texts stay whole
+    assert page("你好。<br>再见。", "Hello. Bye.") == "nǐhǎo.<br>zàijiàn.<br><br>Hello. Bye."
+    assert page("<i>你好。<br>再见。</i>", "<i>Hello.<br>Bye.</i>") == (
+        "<i>nǐhǎo.<br>zàijiàn.</i><br><br><i>Hello.<br>Bye.</i>")
+
+
+@pytest.mark.parametrize("mode", "123")
+@pytest.mark.parametrize("zh,en", [("<b>好</b><br>[1]好", "<b>Good</b><br>Good [1]"), ("好<br>", "Good<br>"),
+                                   ("3<br>好", "3<br>Good"), ("好<br>好", "")])
+def test_book_tags(converter, mode, zh, en):
+    text, expected = book_page(mode, zh, en, converter.convert)
+    assert tags(text) == expected
 
 
 def test_stacking_rows():

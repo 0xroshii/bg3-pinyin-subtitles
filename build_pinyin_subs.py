@@ -23,8 +23,8 @@ from game_data import GameData, texts
 from installer import RUN_CMD, InstallError
 from loca import Loca, LocaError
 from lspk import PakError, write_pak
-from pinyin_text import (BREAK, CODE_NAME_RE, CJK_RE, TAG_RE, PinyinConverter, expected_tags, menu_separator, stack,
-                         tags)
+from pinyin_text import (BREAK, CODE_NAME_RE, CJK_RE, TAG_RE, PinyinConverter, book_page, expected_tags, menu_separator,
+                         stack, tags)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 MODES = {"1": "bg3_pinyin_1_pinyin_en", "2": "bg3_pinyin_2_hanzi_pinyin_en", "3": "bg3_pinyin_3_hanzi_pinyin"}
@@ -145,8 +145,12 @@ def build(sources: Sources, mode: str, converter: PinyinConverter, pinyin_cache:
             pinyin = pinyin_cache[hanzi]
             if tags(pinyin) != tags(hanzi):
                 raise BuildError(f"Tags damaged by the Pinyin conversion of {handle}")
-            text = stack(mode, hanzi, pinyin, english, separator)
-            if tags(text) != expected_tags(mode, hanzi, english, separator):
+            if is_book:
+                text, expected = book_page(mode, hanzi, english, converter.convert)
+            else:
+                text = stack(mode, hanzi, pinyin, english, separator)
+                expected = expected_tags(mode, hanzi, english, separator)
+            if tags(text) != expected:
                 raise BuildError(f"Tags damaged in {name}, line {handle}")
             table.set_text(index, text)
             changed[index] = text
@@ -322,11 +326,13 @@ def run(args: argparse.Namespace) -> None:
         print(f"Not installed. To install: {RUN_CMD} --mode {next(iter(results))}")
         return
     installer.install(game_dir, payload(args.method, first.files, font), args.replace_existing)
+    parts = ["dialogue"] + ["menus"] * args.menus + ["books"] * args.include_books
     keep = " --menus" if args.menus else ""
-    print(f"\n{MODE_LABELS[args.mode]} is installed, {'menus included' if args.menus else 'dialogue only'}.")
+    keep_books = " --include-books" if args.include_books else ""
+    print(f"\n{MODE_LABELS[args.mode]} is installed, {' and '.join(parts)}.")
     print("The game language must stay Simplified Chinese, with subtitles on. Voices stay English.\n"
-          f"Switch:    {RUN_CMD} --mode 1, 2 or 3{keep}\nUninstall: {RUN_CMD} --uninstall\n"
-          f"Menus:     {RUN_CMD}{' (without --menus) for dialogue only' if keep else ' --menus to convert them too'}\n"
+          f"Switch:    {RUN_CMD} --mode 1, 2 or 3{keep}{keep_books}\nUninstall: {RUN_CMD} --uninstall\n"
+          f"Menus:     {RUN_CMD}{keep_books}{' (without --menus) leaves them out' if keep else ' --menus converts them too'}\n"
           "After a game update, run this again with the same options.")
 
 
