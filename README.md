@@ -15,12 +15,14 @@ files and adds one override file. No game file is changed. Windows and SteamOS /
 (the game's English line)
 ```
 
-**Nothing here has been seen running in the game yet.** See "Untested" below.
+Mode 1 dialogue is confirmed working in the game on a Legion Go S (SteamOS). See "Untested" below
+for the rest.
 
 ## Before you start
 
 The game has one language setting. Chinese subtitles mean the whole game (menus, items, books)
-is in Simplified Chinese. Only dialogue gets Pinyin and English. Voices stay English.
+is in Simplified Chinese. Only dialogue gets Pinyin and English, unless you add `--menus`.
+Voices stay English.
 
 The tool needs both languages: English for the English row, Chinese for the other rows.
 Steam may remove English when you switch, so save it first.
@@ -39,6 +41,7 @@ In Desktop Mode, open this folder in Konsole. Close the game.
 ```
 ./steamos.sh                 # build and install mode 1
 ./steamos.sh --mode 2        # switch mode
+./steamos.sh --menus         # menus, settings, items and quests too
 ./steamos.sh --uninstall
 ```
 
@@ -65,6 +68,7 @@ After a game update, run the installer again. An old override would hide new or 
 | `--mode 1/2/3/all` | `all` builds three packages into `dist/` and cannot be combined with installing |
 | `--dry-run` | convert and check everything, install nothing |
 | `--stats` | counts and sample lines |
+| `--menus` | also convert menus, settings, items, spells and quests (see "Menus"). Leave it out to go back to dialogue only |
 | `--include-books` | also convert books, letters and newspapers (about 2,000 texts; pages get much longer) |
 | `--method pak` | install as `Data/zz_bg3_pinyin_subtitles.pak` instead of a loose file |
 | `--replace-existing` | replace another mod's file; uninstall puts it back |
@@ -72,6 +76,20 @@ After a game update, run the installer again. An old override would hide new or 
 | `--output folder` | where built packages go (default `dist/`) |
 
 With the scripts, add `--dry-run` to install nothing.
+
+## Menus
+
+With `--menus`, short labels stay on one line, and sentences get rows like the dialogue:
+
+```
+隐藏            yǐncáng · Hide
+继续你的旅程。    jìxù nǐ de lǚchéng.
+                Continue your journey.
+```
+
+The game's boxes were not made for two languages: long labels may be cut off, shrink or overlap.
+Books and letters are still separate (`--include-books`). Use the same options again after a game
+update or when switching modes; without `--menus` you get dialogue only.
 
 ## What gets installed
 
@@ -97,7 +115,7 @@ tool changed afterwards is left in place, with a warning.
 ## If Pinyin does not show up
 
 The loose file relies on the game preferring files in `Data` over files inside packages. Other
-localization mods rely on the same thing, but it has not been confirmed with this tool. Try
+localization mods rely on the same thing, and it works on SteamOS. If it fails for you, try
 `--method pak`: an extra package with priority 50, above the game's patches.
 
 ## Long lines
@@ -107,13 +125,8 @@ need scrolling. Mode 1 is the most readable.
 
 ## Untested
 
-- Nothing has been run in the game: neither override method, the `<br>` row breaks, or the
-  layout.
-- No copy of the Chinese language was available while building this. Chinese file names
-  (`Localization/Chinese/chinese.loca`) are expected, not seen. The tool reads whatever `.loca`
-  files are under `Localization/Chinese/`.
-- Name spellings and readings (阿斯代伦 Āsīdàilún and so on) were not checked against the game's
-  Chinese text. Pinyin is automatic and will sometimes pick a wrong reading or word break.
+- In the game: modes 2 and 3, `--menus`, `--include-books` and `--method pak`.
+- Name spellings and readings (阿斯代伦 Āsīdàilún and so on) were not checked one by one. Pinyin is automatic and will sometimes pick a wrong reading or word break.
 - Windows has not been tried. Multiplayer and achievements have not been checked.
 
 ## Development

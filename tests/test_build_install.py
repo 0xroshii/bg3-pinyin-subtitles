@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import (BOOK, CHINESE, CHOICE, ENGLISH, ITEM, LATIN, NO_CJK, ORPHAN, SPOKEN, VOWELS, make_font)
+from conftest import (BOOK, CHINESE, CHOICE, ENGLISH, ITEM, LATIN, NO_CJK, ORPHAN, SPOKEN, VOWELS, handle, make_font)
 
 import build_pinyin_subs
 import installer
@@ -61,6 +61,21 @@ def test_books_flag(make_game, run, tmp_path):
     run(make_game(), "--include-books")
     texts = Loca(Pak(tmp_path / "out" / "bg3_pinyin_1_pinyin_en.pak").read(NAME)).texts()
     assert texts[BOOK] == "yìběn rìjì.<br>A diary."
+
+
+def test_menus_flag(make_game, run, tmp_path):
+    label, code = handle(7), handle(8)
+    game = make_game(chinese=[*CHINESE, (label, 1, "隐藏"), (code, 1, "隐藏")],
+                     english=[*ENGLISH, (label, 1, "Hide"), (code, 1, "HIDE_ICON")])
+    run(game, "--install", "--menus")
+    texts = installed(game)
+    assert texts[label] == "yǐncáng · Hide" and texts[code] == "yǐncáng"
+    assert texts[ITEM] == ("zàochéng <LSTag Tooltip=\"Fire\">huǒyàn</LSTag> shānghài [1].<br>"
+                           "Deals <LSTag Tooltip=\"Fire\">Fire</LSTag> damage [1].")
+    assert texts[BOOK] == "一本日记。" and texts[NO_CJK] == "..."  # books have their own option
+    assert texts[SPOKEN].startswith("wǒmen <i>")
+    run(game, "--install")
+    assert installed(game)[label] == "隐藏"  # back to dialogue only
 
 
 def test_english_without_chinese_is_reported(make_game, run, capsys):

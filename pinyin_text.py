@@ -13,6 +13,11 @@ TAG_RE = re.compile(r"<[^<>\r\n]+>|\[[A-Za-z0-9_\-]+\]|\{[^{}\r\n]*\}")
 STYLE_TAG_RE = re.compile(r"</|<(?:I|B|U|HL|FONT|LSTAG)\b(?![^>]*/>)", re.IGNORECASE)
 BREAK = "<br>"
 BREAK_RE = re.compile(r"(\r\n|\n|\r|<br\s*/?>)", re.IGNORECASE)
+# Menu labels: "yǐncáng · Hide". No slash: the game may use names in save file names.
+LABEL_SEPARATOR = " · "
+LABEL_LENGTH = 20
+SENTENCE_RE = re.compile(r"[。！？；…]|[.!?;](?:\s|$)")
+CODE_NAME_RE = re.compile(r"[A-Z0-9]+(?:_[A-Z0-9]+)+")  # unfinished English, such as SCRYING_EYE
 ENDS_IN_BREAK = re.compile(r"(?:\n|<br\s*/?>)\s*$", re.IGNORECASE)
 PIECE_RE = re.compile(
     r"(?P<cjk>[\u3400-\u4dbf\u4e00-\u9fff]+)"
@@ -257,20 +262,28 @@ def _rows(mode: str, hanzi: str, pinyin: str, english: str) -> list[str]:
     return [row for row in rows if row]
 
 
-def stack(mode: str, hanzi: str, pinyin: str, english: str) -> str:
-    """The rows of a mode, separated by <br> unless a row already ends in a break."""
+def menu_separator(hanzi: str, english: str) -> str:
+    """Short labels stay on one line; sentences get rows, with the kind of break the text itself uses."""
+    if BREAK_RE.search(hanzi + english):
+        return BREAK if "<br" in (hanzi + english).lower() else "\n"
+    label = TAG_RE.sub("", hanzi).strip()
+    return LABEL_SEPARATOR if len(label) <= LABEL_LENGTH and not SENTENCE_RE.search(label) else BREAK
+
+
+def stack(mode: str, hanzi: str, pinyin: str, english: str, separator: str = BREAK) -> str:
+    """The rows of a mode, divided by ``separator`` unless a row already ends in a break."""
     out = ""
     for row in _rows(mode, hanzi, pinyin, english):
-        out += (BREAK if out and not ENDS_IN_BREAK.search(out) else "") + row
+        out += (separator if out and not ENDS_IN_BREAK.search(out) else "") + row
     return out
 
 
-def expected_tags(mode: str, hanzi: str, english: str) -> list[str]:
+def expected_tags(mode: str, hanzi: str, english: str, separator: str = BREAK) -> list[str]:
     """The tags that ``stack`` must contain, in order: each row's own, plus the separators."""
     out: list[str] = []
     ended = True
     for row in _rows(mode, hanzi, hanzi, english):
-        out += ([] if ended else [BREAK]) + tags(row)
+        out += ([] if ended else tags(separator)) + tags(row)
         ended = bool(ENDS_IN_BREAK.search(row))
     return out
 

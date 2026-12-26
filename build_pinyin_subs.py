@@ -3,7 +3,8 @@
 Baldur's Gate 3 Mandarin Pinyin Subtitle Builder
 
 Reads the Simplified Chinese and English text from your own copy of the game, rewrites the
-dialogue lines with Pinyin, and optionally installs the result as an override.
+dialogue lines (and, with --menus, the interface) with Pinyin, and optionally installs the
+result as an override.
 The game's own packages are only ever read.
 """
 from __future__ import annotations
@@ -22,7 +23,8 @@ from game_data import GameData, texts
 from installer import RUN_CMD, InstallError
 from loca import Loca, LocaError
 from lspk import PakError, write_pak
-from pinyin_text import CJK_RE, TAG_RE, PinyinConverter, expected_tags, stack, tags
+from pinyin_text import (BREAK, CODE_NAME_RE, CJK_RE, TAG_RE, PinyinConverter, expected_tags, menu_separator, stack,
+                         tags)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 MODES = {"1": "bg3_pinyin_1_pinyin_en", "2": "bg3_pinyin_2_hanzi_pinyin_en", "3": "bg3_pinyin_3_hanzi_pinyin"}
@@ -40,6 +42,8 @@ class Sources:
     english: dict[str, bytes]
     dialogue: set
     books: set = field(default_factory=set)
+    include_books: bool = False
+    menus: bool = False
 
 
 @dataclass
@@ -47,6 +51,7 @@ class Result:
     files: dict[str, bytes] = field(default_factory=dict)  # entry name -> rebuilt .loca
     lines: int = 0
     book_lines: int = 0
+    menu_lines: int = 0
     untouched: int = 0
     tags: int = 0
     no_english: set = field(default_factory=set)
@@ -72,7 +77,7 @@ def english_text(game: GameData, cache: Path) -> dict[str, bytes]:
     return saved
 
 
-def load_sources(game: GameData, cache: Path, books: bool) -> Sources:
+def load_sources(game: GameData, cache: Path, books: bool, menus: bool = False) -> Sources:
     english = english_text(game, cache)
     chinese = game.locas(game_files.SOURCE_LANGUAGE)
     if not chinese or not any(Loca(data).entries for data in chinese.values()):
@@ -88,8 +93,8 @@ def load_sources(game: GameData, cache: Path, books: bool) -> Sources:
     dialogue = game.handles(game_files.DIALOG_RE, cache / "dialogue_handles.json")
     if not dialogue:
         raise BuildError("No dialogue files found. A game update may have changed the file format.")
-    sources = Sources(chinese, english, dialogue)
-    if books:
+    sources = Sources(chinese, english, dialogue, include_books=books, menus=menus)
+    if books or menus:  # menus: everything that is neither dialogue nor a book
         sources.books = game.handles(game_files.BOOKS_RE, cache / "book_handles.json") - dialogue
     print(f"[OK] {len(dialogue):,} dialogue handles read in {time.time() - started:.1f} s", flush=True)
     return sources
@@ -109,7 +114,6 @@ def english_for(name: str, english: dict[str, bytes]) -> dict[str, str]:
 
 def build(sources: Sources, mode: str, converter: PinyinConverter, pinyin_cache: dict) -> Result:
     result = Result()
-    wanted = sources.dialogue | sources.books
     seen: set = set()
     for name, data in sources.chinese.items():
         table = Loca(data)
@@ -119,10 +123,12 @@ def build(sources: Sources, mode: str, converter: PinyinConverter, pinyin_cache:
         changed: dict[int, str] = {}
         for index, (key, _, raw) in enumerate(table.entries):
             handle = Loca.handle(key)
-            if handle not in wanted:
+            is_dialogue, is_book = handle in sources.dialogue, handle in sources.books
+            if not (is_dialogue or (sources.include_books if is_book else sources.menus)):
                 result.untouched += 1
                 continue
-            seen.add(handle)
+            if is_dialogue:
+                seen.add(handle)
             hanzi = raw[:-1].decode("utf-8")
             if not CJK_RE.search(TAG_RE.sub("", hanzi)):
                 result.untouched += 1
@@ -130,23 +136,29 @@ def build(sources: Sources, mode: str, converter: PinyinConverter, pinyin_cache:
             english = english_texts.get(handle, "")
             if not english.strip():
                 result.no_english.add(handle)
+            separator = BREAK
+            if not (is_dialogue or is_book):
+                english = "" if CODE_NAME_RE.fullmatch(english.strip()) else english
+                separator = menu_separator(hanzi, english)
             if hanzi not in pinyin_cache:
                 pinyin_cache[hanzi] = converter.convert(hanzi)
             pinyin = pinyin_cache[hanzi]
             if tags(pinyin) != tags(hanzi):
                 raise BuildError(f"Tags damaged by the Pinyin conversion of {handle}")
-            text = stack(mode, hanzi, pinyin, english)
-            if tags(text) != expected_tags(mode, hanzi, english):
+            text = stack(mode, hanzi, pinyin, english, separator)
+            if tags(text) != expected_tags(mode, hanzi, english, separator):
                 raise BuildError(f"Tags damaged in {name}, line {handle}")
             table.set_text(index, text)
             changed[index] = text
             result.tags += len(tags(text))
             result.new_chars |= set(pinyin) - set(hanzi)
             result.samples.append((hanzi, english, text))
-            if handle in sources.books:
+            if is_dialogue:
+                result.lines += 1
+            elif is_book:
                 result.book_lines += 1
             else:
-                result.lines += 1
+                result.menu_lines += 1
         if changed:
             result.files[name] = check_rebuilt(name, data, table.to_bytes(), changed)
     if not result.lines:
@@ -215,6 +227,7 @@ def payload(method: str, files: dict[str, bytes], font: bytes | None) -> dict[st
 def print_stats(results: dict[str, Result]) -> None:
     first = next(iter(results.values()))
     print(f"       dialogue lines: {first.lines:,}   book lines: {first.book_lines:,}   "
+          f"menu lines: {first.menu_lines:,}   "
           f"left as they are: {first.untouched:,}")
     print(f"       Chinese lines without English: {len(first.no_english):,}   "
           f"English dialogue lines without Chinese: {len(first.no_chinese):,}")
@@ -239,6 +252,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", default=str(SCRIPT_DIR / "dist"), help="folder for built files (default: dist)")
     parser.add_argument("--include-books", action="store_true",
                         help="also convert books, letters and newspapers (long pages get much longer)")
+    parser.add_argument("--menus", action="store_true",
+                        help="also convert menus, settings, items, spells and quests (long labels may be cut off)")
     parser.add_argument("--method", choices=("loose", "pak"), default="loose",
                         help="loose = override files in Data/Localization (default); pak = one extra package in Data")
     parser.add_argument("--replace-existing", action="store_true",
@@ -269,7 +284,7 @@ def run(args: argparse.Namespace) -> None:
     started = time.time()
     cache = Path(args.cache_dir).expanduser()
     game = GameData(game_dir)
-    sources = load_sources(game, cache, args.include_books)
+    sources = load_sources(game, cache, args.include_books, args.menus)
     font = load_replacement_font(args.font) if args.font else None
     uncovered = audit_fonts(game, font)
     if uncovered:
@@ -279,8 +294,9 @@ def run(args: argparse.Namespace) -> None:
     results: dict[str, Result] = {}
     for mode in MODES if args.mode == "all" else (args.mode,):
         result = results[mode] = build(sources, mode, converter, pinyin_cache)
-        books = f" and {result.book_lines:,} book lines" if args.include_books else ""
-        print(f"[OK] {MODE_LABELS[mode]}: {result.lines:,} dialogue lines{books}, 0 broken tags", flush=True)
+        extra = (f" + {result.book_lines:,} book lines" if args.include_books else "") + \
+                (f" + {result.menu_lines:,} menu and item lines" if args.menus else "")
+        print(f"[OK] {MODE_LABELS[mode]}: {result.lines:,} dialogue lines{extra}, 0 broken tags", flush=True)
     first = next(iter(results.values()))
     if first.no_english or first.no_chinese:
         print(f"[INFO] {len(first.no_english):,} lines have no English (shown without it); "
@@ -306,10 +322,12 @@ def run(args: argparse.Namespace) -> None:
         print(f"Not installed. To install: {RUN_CMD} --mode {next(iter(results))}")
         return
     installer.install(game_dir, payload(args.method, first.files, font), args.replace_existing)
-    print(f"\n{MODE_LABELS[args.mode]} is installed.")
+    keep = " --menus" if args.menus else ""
+    print(f"\n{MODE_LABELS[args.mode]} is installed, {'menus included' if args.menus else 'dialogue only'}.")
     print("The game language must stay Simplified Chinese, with subtitles on. Voices stay English.\n"
-          f"Switch:    {RUN_CMD} --mode 1, 2 or 3\nUninstall: {RUN_CMD} --uninstall\n"
-          "After a game update, run this again.")
+          f"Switch:    {RUN_CMD} --mode 1, 2 or 3{keep}\nUninstall: {RUN_CMD} --uninstall\n"
+          f"Menus:     {RUN_CMD}{' (without --menus) for dialogue only' if keep else ' --menus to convert them too'}\n"
+          "After a game update, run this again with the same options.")
 
 
 def main() -> None:

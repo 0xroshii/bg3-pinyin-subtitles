@@ -1,9 +1,10 @@
+import re
 from pathlib import Path
 
 import pytest
 
 from fonts import PINYIN_TONE_VOWELS
-from pinyin_text import CJK_RE, TAG_RE, expected_tags, stack, tags
+from pinyin_text import CJK_RE, TAG_RE, expected_tags, menu_separator, stack, tags
 
 CASES = [
     ("我们得赶紧离开这里。", "wǒmen děi gǎnjǐn líkāi zhèlǐ."),
@@ -49,6 +50,19 @@ def test_stacking_keeps_every_tag(converter, mode, hanzi, english):
     text = stack(mode, hanzi, converter.convert(hanzi), english)
     assert tags(text) == expected_tags(mode, hanzi, english)
     assert "<br><br>" not in text
+
+
+@pytest.mark.parametrize("hanzi,english,separator", [
+    ("隐藏", "Hide", " · "), ("[4]环<LSTag Tooltip=\"SpellSlot\">法术位</LSTag>已解锁", "Level [4] Unlocked", " · "),
+    ("继续你的旅程。", "Continue your journey.", "<br>"), ("很长" * 11, "Long", "<br>"),
+    ("设置。\n关闭", "Set.\nOff", "\n"), ("好<br>\n好", "Good", "<br>"), ("好", "Good<Br>", "<br>")])
+@pytest.mark.parametrize("mode", "123")
+def test_menu_layout(converter, mode, hanzi, english, separator):
+    assert menu_separator(hanzi, english) == separator
+    text = stack(mode, hanzi, converter.convert(hanzi), english, separator)
+    assert tags(text) == expected_tags(mode, hanzi, english, separator)
+    if separator == " · ":
+        assert not re.search(r"\n|<br", text) and text.count(separator) == (2 if mode == "2" else 1)
 
 
 def test_stacking_rows():
