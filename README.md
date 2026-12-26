@@ -15,7 +15,7 @@ files and adds one override file. No game file is changed. Windows and SteamOS /
 (the game's English line)
 ```
 
-Mode 1 dialogue and menus are confirmed working in the game on a Legion Go S (SteamOS). See "Untested" below
+Mode 1 dialogue, menus and books are confirmed working in the game on a Legion Go S (SteamOS). See "Untested" below
 for the rest.
 
 ## Before you start
@@ -128,9 +128,9 @@ need scrolling. Mode 1 is the most readable.
 
 ## Untested
 
-- In the game: modes 2 and 3, `--include-books` and `--method pak`.
+- In the game: modes 2 and 3, and `--method pak`.
 - Name spellings and readings (阿斯代伦 Āsīdàilún and so on) were not checked one by one. Pinyin is automatic and will sometimes pick a wrong reading or word break.
-- Windows has not been tried. Multiplayer and achievements have not been checked.
+- `windows.bat` has not been run on a Windows PC. Multiplayer and achievements have not been checked.
 
 ## Development
 
