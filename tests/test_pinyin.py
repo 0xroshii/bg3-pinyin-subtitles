@@ -13,6 +13,7 @@ CASES = [
     ("他高兴地点了点头。", "tā gāoxìng de diǎn le diǎntóu."),
     ("魔鬼说的话。", "móguǐ shuō de huà."),
     ("门锁上了。", "mén suǒshàng le."),
+    ("第五百一十七页", "dì wǔbǎi yīshíqī yè"),
     ("由谁来戴？", "yóu shuí lái dài?"),
     ("嗯……让我想一想。", "en... ràng wǒ xiǎngyixiǎng."),
     ("*叹气* 好吧。", "*tànqì* hǎo ba."),
